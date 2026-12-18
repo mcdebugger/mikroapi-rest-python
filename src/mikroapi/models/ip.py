@@ -1,3 +1,5 @@
+from typing import Literal, Optional
+
 from .base import MikrotikBaseModel
 from pydantic import Field
 
@@ -35,3 +37,14 @@ class IPFirewallRule(MikrotikBaseModel):
     out_interface: str | None = None
     out_interface_list: str | None = None
     routing_mark: str | None = None
+
+class IPCloud(MikrotikBaseModel):
+    ddns_enabled: Literal['auto', 'yes'] = 'auto'
+    ddns_update_interval: str = 'none'
+    update_time: bool = True
+    back_to_home_vpn: str = 'revoked-and-disabled'
+    public_address: Optional[str] = None
+    public_address_ipv6: Optional[str] = None
+    dns_name: Optional[str] = None
+    status: Optional[str] = None
+    warning: Optional[str] = None
