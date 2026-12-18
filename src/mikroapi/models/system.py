@@ -1,4 +1,5 @@
-from pydantic import Field
+from typing import Optional
+from pydantic import AliasChoices, Field
 from .base import MikrotikBaseModel
 
 class SystemIdentity(MikrotikBaseModel):
@@ -40,12 +41,25 @@ class SystemResource(MikrotikBaseModel):
 class SystemRouterBoard(MikrotikBaseModel):
     board_name: str
     current_firmware: str
-    factory_firmware: str
+    minimum_firmware: str = Field(
+        validation_alias=AliasChoices('minimum-firmware', 'factory-firmware', 'factory_firmware'),
+        serialization_alias='minimum-firmware',
+    )
     firmware_type: str
+    minimum_version: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices('minimum-version', 'factory-software'),
+        serialization_alias='minimum-version',
+    )
     model: str
     routerboard: bool
     serial_number: str
     upgrade_firmware: str
+
+    @property
+    def factory_firmware(self) -> str:
+        """Deprecated: pre-7.24 name of `minimum_firmware`."""
+        return self.minimum_firmware
 
 class SystemScript(MikrotikBaseModel):
     id: str = Field(alias='.id')
