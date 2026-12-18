@@ -17,6 +17,7 @@ class AsyncMikrotikRESTAPIClient:
         use_https: bool = True,
         verify_ssl: bool = False,
         timeout: int = 30,
+        transport: httpx.AsyncBaseTransport | None = None,
     ):
         self.base_url = f"{'https' if use_https else 'http'}://" \
                         f"{host}" \
@@ -26,12 +27,14 @@ class AsyncMikrotikRESTAPIClient:
         self.auth = httpx.BasicAuth(username, password)
         self.verify_ssl = verify_ssl
         self.timeout = timeout
+        self.transport = transport
     
     async def __aenter__(self):
         self.client = httpx.AsyncClient(
             auth=self.auth,
             verify=self.verify_ssl,
-            timeout=self.timeout
+            timeout=self.timeout,
+            transport=self.transport
         )
         return self
     
@@ -51,6 +54,19 @@ class AsyncMikrotikRESTAPIClient:
         return self._handle_response(
             response
     )
+
+    async def set(
+        self,
+        endpoint: str,
+        data: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Update a settings endpoint with HTTP PATCH (RouterOS `set`)."""
+        response = await self.client.patch(
+            f'{self.base_url}/{endpoint}',
+            json=data,
+            headers={'Content-Type': 'application/json'}
+        )
+        return self._handle_response(response)
 
     async def get_list(
         self,
