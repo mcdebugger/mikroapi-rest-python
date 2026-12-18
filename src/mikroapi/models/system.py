@@ -39,7 +39,7 @@ class SystemResource(MikrotikBaseModel):
     write_sect_total: int
 
 class SystemRouterBoard(MikrotikBaseModel):
-    board_name: str
+    board_name: str | None = None
     current_firmware: str
     minimum_firmware: str = Field(
         validation_alias=AliasChoices('minimum-firmware', 'factory-firmware', 'factory_firmware'),
