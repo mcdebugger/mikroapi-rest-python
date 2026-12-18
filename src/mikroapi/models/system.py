@@ -1,4 +1,3 @@
-from typing import Optional
 from pydantic import AliasChoices, Field
 from .base import MikrotikBaseModel
 
@@ -46,7 +45,7 @@ class SystemRouterBoard(MikrotikBaseModel):
         serialization_alias='minimum-firmware',
     )
     firmware_type: str
-    minimum_version: Optional[str] = Field(
+    minimum_version: str | None = Field(
         default=None,
         validation_alias=AliasChoices('minimum-version', 'factory-software'),
         serialization_alias='minimum-version',
