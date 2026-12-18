@@ -26,9 +26,12 @@ class SystemResource(MikrotikBaseModel):
     cpu_count: int
     cpu_frequency: int
     cpu_load: int
-    factory_software: str
     free_hdd_space: int
     free_memory: int
+    minimum_version: str = Field(
+        validation_alias=AliasChoices('minimum-version', 'factory-software', 'factory_software'),
+        serialization_alias='minimum-version',
+    )
     platform: str
     total_hdd_space: int
     total_memory: int
@@ -36,6 +39,11 @@ class SystemResource(MikrotikBaseModel):
     version: str
     write_sect_since_reboot: int
     write_sect_total: int
+
+    @property
+    def factory_software(self) -> str:
+        """Deprecated: pre-7.24 name of `minimum_version`."""
+        return self.minimum_version
 
 class SystemRouterBoard(MikrotikBaseModel):
     board_name: str | None = None
