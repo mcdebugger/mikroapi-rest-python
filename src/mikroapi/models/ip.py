@@ -1,4 +1,4 @@
-from typing import Literal, Optional
+from typing import Literal
 
 from .base import MikrotikBaseModel
 from pydantic import Field
@@ -43,8 +43,8 @@ class IPCloud(MikrotikBaseModel):
     ddns_update_interval: str = 'none'
     update_time: bool = True
     back_to_home_vpn: str = 'revoked-and-disabled'
-    public_address: Optional[str] = None
-    public_address_ipv6: Optional[str] = None
-    dns_name: Optional[str] = None
-    status: Optional[str] = None
-    warning: Optional[str] = None
+    public_address: str | None = None
+    public_address_ipv6: str | None = None
+    dns_name: str | None = None
+    status: str | None = None
+    warning: str | None = None
