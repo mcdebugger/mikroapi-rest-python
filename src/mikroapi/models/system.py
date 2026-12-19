@@ -28,7 +28,8 @@ class SystemResource(MikrotikBaseModel):
     cpu_load: int
     free_hdd_space: int
     free_memory: int
-    minimum_version: str = Field(
+    minimum_version: str | None = Field(
+        default=None,
         validation_alias=AliasChoices('minimum-version', 'factory-software', 'factory_software'),
         serialization_alias='minimum-version',
     )
@@ -41,7 +42,7 @@ class SystemResource(MikrotikBaseModel):
     write_sect_total: int
 
     @property
-    def factory_software(self) -> str:
+    def factory_software(self) -> str | None:
         """Deprecated: pre-7.24 name of `minimum_version`."""
         return self.minimum_version
 

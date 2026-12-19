@@ -39,6 +39,14 @@ def test_resource_new_payload_minimum_version():
     assert resource.factory_software == '7.0.9'
 
 
+def test_resource_payload_without_minimum_version():
+    """Some platforms omit the minimum-version / factory-software key entirely."""
+    resource = SystemResource.model_validate(BASE_PAYLOAD)
+
+    assert resource.minimum_version is None
+    assert resource.factory_software is None
+
+
 def test_resource_minimum_version_wins_when_both_present():
     """If both keys arrive, the 7.24+ canonical key takes precedence."""
     data = {
