@@ -1,4 +1,4 @@
-from typing import TypeVar, Generic
+from typing import Any, TypeVar, Generic
 from ..client import AsyncMikrotikRESTAPIClient
 from ..models.base import MikrotikBaseModel
 
@@ -39,3 +39,22 @@ class SingleItemService(BaseService, Generic[M]):
     async def get(self) -> M:
         data = await self.api.get_item(self.endpoint)
         return self.model(**data)
+
+
+def build_payload(
+    changes: dict[str, Any],
+    *,
+    true: str = 'true',
+    false: str = 'false',
+) -> dict[str, Any]:
+    """Turn python keyword arguments into a RouterOS JSON body.
+
+    Underscores become dashes (`ddns_enabled` -> `ddns-enabled`) and booleans
+    become RouterOS words (`true`/`false` for most menus, `yes`/`no` for others).
+    """
+    payload: dict[str, Any] = {}
+    for key, value in changes.items():
+        if isinstance(value, bool):
+            value = true if value else false
+        payload[key.replace('_', '-')] = value
+    return payload
