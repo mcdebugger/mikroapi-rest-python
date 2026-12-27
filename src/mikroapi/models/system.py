@@ -17,6 +17,8 @@ class SystemPackage(MikrotikBaseModel):
 class SystemPackageUpdate(MikrotikBaseModel):
     channel: str
     installed_version: str
+    status: str | None = None
+    latest_version: str | None = None
 
 class SystemResource(MikrotikBaseModel):
     architecture_name: str

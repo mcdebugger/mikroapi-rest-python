@@ -14,3 +14,51 @@ async with AsyncMikrotikRESTAPI(host="192.0.2.1", username="api", password="***"
     await api.ip.cloud.set(ddns_enabled="yes")
     await api.ip.cloud.force_update()
 ```
+
+### RouterOS and RouterBOOT upgrade
+
+```python
+from mikroapi import AsyncMikrotikRESTAPI
+
+async with AsyncMikrotikRESTAPI(host="192.0.2.1", username="api", password="***") as api:
+    # update settings (channel: stable / testing / long-term / development)
+    await api.system.package.update.set(channel="stable", check_certificate=True)
+
+    # check for updates (router caps the command at ~60 s, so wait up to 65 s)
+    state = await api.system.package.update.check_for_updates(timeout=65)
+    print(state.installed_version, "->", state.latest_version, "|", state.status)
+
+    # download only (reboot manually later)
+    state = await api.system.package.update.download(timeout=65)
+    print(state.status)  # "Downloaded, please reboot router to upgrade it"
+
+    # or download and install in one step (the router reboots by itself)
+    await api.system.package.update.install()
+
+    # RouterBOOT / bootloader (applied on the next reboot)
+    await api.system.routerboard.upgrade()
+    await api.system.reboot()
+```
+
+Notes:
+
+- `install()` and `reboot()` return `None`: RouterOS reboots and drops the HTTP
+  connection before answering, and the client treats that disconnect as success.
+  Both also accept an optional `timeout=`; with the default they return after at
+  most ~30 s while the router keeps going, so pass `timeout=65` if you want to
+  wait for the router's own answer.
+- A router that cannot be reached at all (`ConnectError`, `ConnectTimeout`)
+  still raises — only a connection dropped mid-request counts as success.
+- `check_for_updates()`, `download()` and `cancel()` return the refreshed
+  `SystemPackageUpdate` (`status` tells you what happened, e.g.
+  `System is already up to date`).
+- Those three take an optional `timeout=` (seconds) that overrides the client
+  default (30 s) for that one POST. Use `timeout=65` so the router's own ~60 s
+  limit answers first.
+- RouterOS caps a REST command at ~60 s and keeps running it even after the
+  client disconnects. If you still get `httpx.ReadTimeout`, the command is most
+  likely running on the router — poll
+  `await api.system.package.update.get()` for the result.
+- A download that takes longer than ~60 s will not finish inside one REST
+  call: use `install()` (the router downloads and reboots by itself) or run
+  `/system/package/update/download` from a router-side script on a scheduler.

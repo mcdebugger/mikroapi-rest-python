@@ -121,11 +121,26 @@ class AsyncMikrotikRESTAPIClient:
         else:
             raise ValueError(f'Unexpected response data type: {type(data)}')
     
-    async def command(self, endpoint: str, data: dict[str, Any]) -> Any:
+    async def command(
+        self,
+        endpoint: str,
+        data: dict[str, Any],
+        timeout: float | None = None,
+    ) -> Any:
+        """POST a console command.
+
+        `timeout` overrides the client default for this request only. It is
+        forwarded to httpx only when set, because httpx reads an explicit
+        ``timeout=None`` as "no timeout at all".
+        """
+        kwargs: dict[str, Any] = {}
+        if timeout is not None:
+            kwargs['timeout'] = timeout
         response = await self.client.post(
             f'{self.base_url}/{endpoint}',
             json=data,
-            headers={'Content-Type': 'application/json'}
+            headers={'Content-Type': 'application/json'},
+            **kwargs,
         )
         return self._handle_response(response)
     

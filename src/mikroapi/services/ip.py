@@ -2,7 +2,7 @@ from typing import Any
 
 from ..client import AsyncMikrotikRESTAPIClient
 from ..models.ip import IPCloud, IPFirewallAddressListEntry, IPFirewallRule
-from .base import BaseService, CollectionService, SingleItemService
+from .base import BaseService, CollectionService, SingleItemService, build_payload
 
 class IPFirewallService(BaseService):
     @property
@@ -30,12 +30,7 @@ class IPCloudService(SingleItemService[IPCloud]):
         super().__init__(api, 'ip/cloud', IPCloud)
 
     async def set(self, **changes: Any) -> IPCloud:
-        payload: dict[str, Any] = {}
-        for key, value in changes.items():
-            if isinstance(value, bool):
-                value = 'true' if value else 'false'
-            payload[key.replace('_', '-')] = value
-        data = await self.api.set(self.endpoint, payload)
+        data = await self.api.set(self.endpoint, build_payload(changes))
         if isinstance(data, dict) and data:
             return self.model(**data)
         return await self.get()
