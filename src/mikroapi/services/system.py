@@ -94,6 +94,15 @@ class SystemScriptService(CollectionService[SystemScript]):
         )
         return self.api._handle_response(response)
 
+class SystemRouterBoardService(SingleItemService[SystemRouterBoard]):
+    def __init__(self, api: AsyncMikrotikRESTAPIClient):
+        super().__init__(api, 'system/routerboard', SystemRouterBoard)
+
+    async def upgrade(self) -> None:
+        """Stage the RouterBOOT upgrade; it is applied on the next reboot."""
+        await self.api.command(f'{self.endpoint}/upgrade', {})
+
+
 class SystemService(BaseService):
     @property
     def identity(self) -> SingleItemService[SystemIdentity]:
@@ -108,8 +117,8 @@ class SystemService(BaseService):
         return SingleItemService(self.api, 'system/resource', SystemResource)
 
     @property
-    def routerboard(self) -> SingleItemService[SystemRouterBoard]:
-        return SingleItemService(self.api, 'system/routerboard', SystemRouterBoard)
+    def routerboard(self) -> SystemRouterBoardService:
+        return SystemRouterBoardService(self.api)
 
     @property
     def script(self) -> SystemScriptService:
