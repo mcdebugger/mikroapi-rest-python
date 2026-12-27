@@ -72,3 +72,44 @@ def test_client_command_posts_json():
 
     assert asyncio.run(scenario()) == {}
     assert seen == {'method': 'POST', 'path': '/rest/ip/cloud/force-update'}
+
+
+def test_client_command_uses_client_default_timeout():
+    seen = {}
+
+    def handler(request):
+        seen['timeout'] = request.extensions['timeout']
+        return httpx.Response(200, json={})
+
+    async def scenario():
+        client = AsyncMikrotikRESTAPIClient(
+            host='192.0.2.1', username='u', password='***',
+            timeout=30,
+            transport=httpx.MockTransport(handler),
+        )
+        async with client:
+            return await client.command('system/package/update/check-for-updates', {})
+
+    asyncio.run(scenario())
+    assert seen['timeout']['read'] == 30.0
+
+
+def test_client_command_passes_per_call_timeout():
+    seen = {}
+
+    def handler(request):
+        seen['timeout'] = request.extensions['timeout']
+        return httpx.Response(200, json={})
+
+    async def scenario():
+        client = AsyncMikrotikRESTAPIClient(
+            host='192.0.2.1', username='u', password='***',
+            transport=httpx.MockTransport(handler),
+        )
+        async with client:
+            return await client.command(
+                'system/package/update/download', {}, timeout=65,
+            )
+
+    asyncio.run(scenario())
+    assert seen['timeout']['read'] == 65.0
