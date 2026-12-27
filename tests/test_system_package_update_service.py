@@ -2,8 +2,10 @@ import asyncio
 import json
 
 import httpx
+import pytest
 
 from mikroapi import AsyncMikrotikRESTAPI
+from mikroapi.exceptions import MikrotikAPIError
 
 UPDATE_PAYLOAD = {
     'channel': 'stable',
@@ -159,3 +161,77 @@ def test_package_update_check_for_updates_forwards_timeout():
 
     asyncio.run(scenario())
     assert seen['timeout']['read'] == 65.0
+
+
+def test_package_update_install_survives_disconnect():
+    seen = {}
+
+    def handler(request):
+        assert request.method == 'POST'
+        seen['path'] = request.url.path
+        # RouterOS reboots and closes the socket before sending a response.
+        raise httpx.RemoteProtocolError(
+            'Server disconnected without sending a response.'
+        )
+
+    async def scenario():
+        async with _api(handler) as api:
+            return await api.system.package.update.install()
+
+    assert asyncio.run(scenario()) is None
+    assert seen['path'] == '/rest/system/package/update/install'
+
+
+def test_package_update_install_survives_read_timeout():
+    """A slow install hits the 30 s read timeout before the router drops us."""
+    def handler(request):
+        raise httpx.ReadTimeout('timed out waiting for the response')
+
+    async def scenario():
+        async with _api(handler) as api:
+            return await api.system.package.update.install()
+
+    assert asyncio.run(scenario()) is None
+
+
+def test_package_update_install_returns_none_on_ok_response():
+    def handler(request):
+        assert request.url.path == '/rest/system/package/update/install'
+        return httpx.Response(200, json={})
+
+    async def scenario():
+        async with _api(handler) as api:
+            return await api.system.package.update.install()
+
+    assert asyncio.run(scenario()) is None
+
+
+def test_package_update_install_raises_on_router_error():
+    def handler(request):
+        return httpx.Response(400, json={
+            'error': 400, 'message': 'Bad Request', 'detail': 'no such command',
+        })
+
+    async def scenario():
+        async with _api(handler) as api:
+            await api.system.package.update.install()
+
+    with pytest.raises(MikrotikAPIError) as exc_info:
+        asyncio.run(scenario())
+    assert exc_info.value.detail == 'no such command'
+
+
+def test_system_reboot_survives_disconnect():
+    seen = {}
+
+    def handler(request):
+        assert request.method == 'POST'
+        seen['path'] = request.url.path
+        raise httpx.ReadError('connection reset by peer')
+
+    async def scenario():
+        async with _api(handler) as api:
+            return await api.system.reboot()
+
+    assert asyncio.run(scenario()) is None
+    assert seen['path'] == '/rest/system/reboot'

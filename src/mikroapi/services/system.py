@@ -11,6 +11,22 @@ from ..models.system import SystemScript
 
 logger = logging.getLogger(__name__)
 
+
+async def _command_ignoring_disconnect(
+    api: AsyncMikrotikRESTAPIClient, endpoint: str
+) -> None:
+    """POST a command whose response may never arrive (the router reboots).
+
+    RouterOS drops the TCP connection before answering `install`/`reboot`, so
+    `httpx.TransportError` (read error, remote protocol error, timeout) is
+    treated as success. HTTP error responses still raise `MikrotikAPIError`.
+    """
+    try:
+        await api.command(endpoint, {})
+    except httpx.TransportError:
+        logger.debug('Connection dropped during %s (router is rebooting)', endpoint)
+
+
 class SystemPackageUpdateService(SingleItemService[SystemPackageUpdate]):
     """`/system/package/update` — update settings and the upgrade commands."""
 
@@ -46,6 +62,14 @@ class SystemPackageUpdateService(SingleItemService[SystemPackageUpdate]):
     async def cancel(self, timeout: float | None = None) -> SystemPackageUpdate:
         """Cancel an ongoing check/download."""
         return await self._run_and_refresh('cancel', timeout)
+
+    async def install(self) -> None:
+        """Download and install packages; the router reboots by itself.
+
+        Returns when the router acknowledges the command or drops the
+        connection. There is no state to read back afterwards.
+        """
+        await _command_ignoring_disconnect(self.api, f'{self.endpoint}/install')
 
 class SystemPackageService(CollectionService[SystemPackage]):
     def __init__(self, api: AsyncMikrotikRESTAPIClient):
@@ -90,3 +114,7 @@ class SystemService(BaseService):
     @property
     def script(self) -> SystemScriptService:
         return SystemScriptService(self.api)
+
+    async def reboot(self) -> None:
+        """Reboot the router; returns even though the connection is dropped."""
+        await _command_ignoring_disconnect(self.api, 'system/reboot')
