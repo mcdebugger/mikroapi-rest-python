@@ -25,6 +25,28 @@ class SystemPackageUpdateService(SingleItemService[SystemPackageUpdate]):
             return self.model(**data)
         return await self.get()
 
+    async def _run_and_refresh(
+        self, action: str, timeout: float | None = None
+    ) -> SystemPackageUpdate:
+        await self.api.command(f'{self.endpoint}/{action}', {}, timeout=timeout)
+        return await self.get()
+
+    async def check_for_updates(self, timeout: float | None = None) -> SystemPackageUpdate:
+        """`check-for-updates`; returns the state reported by the router.
+
+        The router caps a REST command at ~60 s; pass `timeout=65` to wait for
+        its own answer instead of the 30 s client default.
+        """
+        return await self._run_and_refresh('check-for-updates', timeout)
+
+    async def download(self, timeout: float | None = None) -> SystemPackageUpdate:
+        """Download packages without installing; reboot manually afterwards."""
+        return await self._run_and_refresh('download', timeout)
+
+    async def cancel(self, timeout: float | None = None) -> SystemPackageUpdate:
+        """Cancel an ongoing check/download."""
+        return await self._run_and_refresh('cancel', timeout)
+
 class SystemPackageService(CollectionService[SystemPackage]):
     def __init__(self, api: AsyncMikrotikRESTAPIClient):
         super().__init__(api, 'system/package', SystemPackage)

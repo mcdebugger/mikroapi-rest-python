@@ -76,3 +76,86 @@ def test_package_update_set_refetches_when_patch_returns_empty_object():
             return await api.system.package.update.set(channel='testing')
 
     assert asyncio.run(scenario()).channel == 'testing'
+
+
+def _record_post(path, result_payload):
+    """Handler that records the POST path and serves `result_payload` on GET."""
+    seen = {}
+
+    def handler(request):
+        if request.method == 'POST':
+            seen['method'] = 'POST'
+            seen['path'] = request.url.path
+            seen['body'] = json.loads(request.content)
+            return httpx.Response(200, json={})
+        if request.method == 'GET':
+            assert request.url.path == '/rest/system/package/update'
+            return httpx.Response(200, json=result_payload)
+        raise AssertionError(f'unexpected {request.method} {request.url}')
+
+    return seen, handler
+
+
+def test_package_update_check_for_updates():
+    seen, handler = _record_post(
+        'check-for-updates',
+        {**UPDATE_PAYLOAD, 'status': 'New version is available',
+         'latest-version': '7.20.2'},
+    )
+
+    async def scenario():
+        async with _api(handler) as api:
+            return await api.system.package.update.check_for_updates()
+
+    update = asyncio.run(scenario())
+    assert seen == {
+        'method': 'POST',
+        'path': '/rest/system/package/update/check-for-updates',
+        'body': {},
+    }
+    assert update.status == 'New version is available'
+    assert update.latest_version == '7.20.2'
+
+
+def test_package_update_download():
+    seen, handler = _record_post(
+        'download',
+        {**UPDATE_PAYLOAD, 'status': 'Downloaded, please reboot router to upgrade it'},
+    )
+
+    async def scenario():
+        async with _api(handler) as api:
+            return await api.system.package.update.download()
+
+    update = asyncio.run(scenario())
+    assert seen['path'] == '/rest/system/package/update/download'
+    assert update.status == 'Downloaded, please reboot router to upgrade it'
+
+
+def test_package_update_cancel():
+    seen, handler = _record_post('cancel', {**UPDATE_PAYLOAD, 'status': 'canceled'})
+
+    async def scenario():
+        async with _api(handler) as api:
+            return await api.system.package.update.cancel()
+
+    update = asyncio.run(scenario())
+    assert seen['path'] == '/rest/system/package/update/cancel'
+    assert update.status == 'canceled'
+
+
+def test_package_update_check_for_updates_forwards_timeout():
+    seen = {}
+
+    def handler(request):
+        if request.method == 'POST':
+            seen['timeout'] = request.extensions['timeout']
+            return httpx.Response(200, json={})
+        return httpx.Response(200, json=UPDATE_PAYLOAD)
+
+    async def scenario():
+        async with _api(handler) as api:
+            return await api.system.package.update.check_for_updates(timeout=65)
+
+    asyncio.run(scenario())
+    assert seen['timeout']['read'] == 65.0
