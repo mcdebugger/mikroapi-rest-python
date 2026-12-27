@@ -1,16 +1,37 @@
-from .base import BaseService, CollectionService, SingleItemService
+import logging
+from typing import Any
+
+import httpx
+
+from .base import BaseService, CollectionService, SingleItemService, build_payload
 from ..client import AsyncMikrotikRESTAPIClient
 from ..models.system import SystemIdentity, SystemPackage, SystemPackageUpdate
 from ..models.system import SystemResource, SystemRouterBoard
 from ..models.system import SystemScript
+
+logger = logging.getLogger(__name__)
+
+class SystemPackageUpdateService(SingleItemService[SystemPackageUpdate]):
+    """`/system/package/update` — update settings and the upgrade commands."""
+
+    def __init__(self, api: AsyncMikrotikRESTAPIClient):
+        super().__init__(api, 'system/package/update', SystemPackageUpdate)
+
+    async def set(self, **changes: Any) -> SystemPackageUpdate:
+        data = await self.api.set(
+            self.endpoint, build_payload(changes, true='yes', false='no')
+        )
+        if isinstance(data, dict) and data:
+            return self.model(**data)
+        return await self.get()
 
 class SystemPackageService(CollectionService[SystemPackage]):
     def __init__(self, api: AsyncMikrotikRESTAPIClient):
         super().__init__(api, 'system/package', SystemPackage)
     
     @property
-    def update(self) -> SingleItemService[SystemPackageUpdate]:
-        return SingleItemService(self.api, 'system/package/update', SystemPackageUpdate)
+    def update(self) -> SystemPackageUpdateService:
+        return SystemPackageUpdateService(self.api)
 
 class SystemScriptService(CollectionService[SystemScript]):
     def __init__(self, api: AsyncMikrotikRESTAPIClient):
