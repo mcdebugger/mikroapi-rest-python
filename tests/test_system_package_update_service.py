@@ -184,7 +184,10 @@ def test_package_update_install_survives_disconnect():
 
 def test_package_update_install_survives_read_timeout():
     """A slow install hits the 30 s read timeout before the router drops us."""
+    seen = {}
+
     def handler(request):
+        seen['path'] = request.url.path
         raise httpx.ReadTimeout('timed out waiting for the response')
 
     async def scenario():
@@ -192,6 +195,7 @@ def test_package_update_install_survives_read_timeout():
             return await api.system.package.update.install()
 
     assert asyncio.run(scenario()) is None
+    assert seen['path'] == '/rest/system/package/update/install'
 
 
 def test_package_update_install_returns_none_on_ok_response():
@@ -235,3 +239,42 @@ def test_system_reboot_survives_disconnect():
 
     assert asyncio.run(scenario()) is None
     assert seen['path'] == '/rest/system/reboot'
+
+
+def test_package_update_install_raises_when_router_unreachable():
+    def handler(request):
+        raise httpx.ConnectError('connection refused')
+
+    async def scenario():
+        async with _api(handler) as api:
+            await api.system.package.update.install()
+
+    with pytest.raises(httpx.ConnectError):
+        asyncio.run(scenario())
+
+
+def test_system_reboot_raises_when_router_unreachable():
+    def handler(request):
+        raise httpx.ConnectTimeout('timed out connecting')
+
+    async def scenario():
+        async with _api(handler) as api:
+            await api.system.reboot()
+
+    with pytest.raises(httpx.ConnectTimeout):
+        asyncio.run(scenario())
+
+
+def test_package_update_install_forwards_timeout():
+    seen = {}
+
+    def handler(request):
+        seen['timeout'] = request.extensions['timeout']
+        raise httpx.ReadTimeout('timed out waiting for the response')
+
+    async def scenario():
+        async with _api(handler) as api:
+            return await api.system.package.update.install(timeout=65)
+
+    assert asyncio.run(scenario()) is None
+    assert seen['timeout']['read'] == 65.0

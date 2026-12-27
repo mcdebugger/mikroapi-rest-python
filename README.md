@@ -44,6 +44,11 @@ Notes:
 
 - `install()` and `reboot()` return `None`: RouterOS reboots and drops the HTTP
   connection before answering, and the client treats that disconnect as success.
+  Both also accept an optional `timeout=`; with the default they return after at
+  most ~30 s while the router keeps going, so pass `timeout=65` if you want to
+  wait for the router's own answer.
+- A router that cannot be reached at all (`ConnectError`, `ConnectTimeout`)
+  still raises — only a connection dropped mid-request counts as success.
 - `check_for_updates()`, `download()` and `cancel()` return the refreshed
   `SystemPackageUpdate` (`status` tells you what happened, e.g.
   `System is already up to date`).

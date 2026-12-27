@@ -12,18 +12,29 @@ from ..models.system import SystemScript
 logger = logging.getLogger(__name__)
 
 
+_DISCONNECT_ERRORS = (
+    httpx.ReadTimeout,
+    httpx.ReadError,
+    httpx.WriteError,
+    httpx.RemoteProtocolError,
+)
+
+
 async def _command_ignoring_disconnect(
-    api: AsyncMikrotikRESTAPIClient, endpoint: str
+    api: AsyncMikrotikRESTAPIClient,
+    endpoint: str,
+    timeout: float | None = None,
 ) -> None:
     """POST a command whose response may never arrive (the router reboots).
 
-    RouterOS drops the TCP connection before answering `install`/`reboot`, so
-    `httpx.TransportError` (read error, remote protocol error, timeout) is
-    treated as success. HTTP error responses still raise `MikrotikAPIError`.
+    Only errors that happen after the connection to the router was established
+    count as success: RouterOS drops the TCP connection mid-request when it
+    reboots. Failures to reach the router at all (`ConnectError`,
+    `ConnectTimeout`, `PoolTimeout`) still raise.
     """
     try:
-        await api.command(endpoint, {})
-    except httpx.TransportError:
+        await api.command(endpoint, {}, timeout=timeout)
+    except _DISCONNECT_ERRORS:
         logger.debug('Connection dropped during %s (router is rebooting)', endpoint)
 
 
@@ -63,13 +74,18 @@ class SystemPackageUpdateService(SingleItemService[SystemPackageUpdate]):
         """Cancel an ongoing check/download."""
         return await self._run_and_refresh('cancel', timeout)
 
-    async def install(self) -> None:
+    async def install(self, timeout: float | None = None) -> None:
         """Download and install packages; the router reboots by itself.
 
-        Returns when the router acknowledges the command or drops the
-        connection. There is no state to read back afterwards.
+        Returns when the router acknowledges the command, drops the connection,
+        or the client read timeout expires (all treated as success). There is
+        no state to read back afterwards. With the default timeout the call
+        returns after ~30 s even if the router is still downloading; pass
+        `timeout=65` to wait for the router's own answer.
         """
-        await _command_ignoring_disconnect(self.api, f'{self.endpoint}/install')
+        await _command_ignoring_disconnect(
+            self.api, f'{self.endpoint}/install', timeout
+        )
 
 class SystemPackageService(CollectionService[SystemPackage]):
     def __init__(self, api: AsyncMikrotikRESTAPIClient):
@@ -124,6 +140,6 @@ class SystemService(BaseService):
     def script(self) -> SystemScriptService:
         return SystemScriptService(self.api)
 
-    async def reboot(self) -> None:
+    async def reboot(self, timeout: float | None = None) -> None:
         """Reboot the router; returns even though the connection is dropped."""
-        await _command_ignoring_disconnect(self.api, 'system/reboot')
+        await _command_ignoring_disconnect(self.api, 'system/reboot', timeout)
