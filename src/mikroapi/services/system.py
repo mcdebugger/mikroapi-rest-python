@@ -45,11 +45,15 @@ class SystemPackageUpdateService(SingleItemService[SystemPackageUpdate]):
         super().__init__(api, 'system/package/update', SystemPackageUpdate)
 
     async def set(self, **changes: Any) -> SystemPackageUpdate:
-        data = await self.api.set(
-            self.endpoint, build_payload(changes, true='yes', false='no')
+        """Change the update settings through RouterOS's `set` command.
+
+        `/system/package/update` does not take a PATCH: RouterOS answers
+        `400 missing or invalid resource identifier`. The menu only exposes its
+        `set` action, so the change is POSTed to `.../set` and the state re-read.
+        """
+        await self.api.command(
+            f'{self.endpoint}/set', build_payload(changes, true='yes', false='no')
         )
-        if isinstance(data, dict) and data:
-            return self.model(**data)
         return await self.get()
 
     async def _run_and_refresh(

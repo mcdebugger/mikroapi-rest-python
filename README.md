@@ -62,3 +62,6 @@ Notes:
 - A download that takes longer than ~60 s will not finish inside one REST
   call: use `install()` (the router downloads and reboots by itself) or run
   `/system/package/update/download` from a router-side script on a scheduler.
+- `set()` posts RouterOS's `set` action (`POST /system/package/update/set`)
+  and re-reads the state, because `/system/package/update` rejects PATCH with
+  `400 missing or invalid resource identifier`.

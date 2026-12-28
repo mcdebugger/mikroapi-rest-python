@@ -38,13 +38,17 @@ def test_package_update_get():
     assert update.latest_version == '7.20.1'
 
 
-def test_package_update_set_sends_patch_with_kebab_keys_and_yes_no():
+def test_package_update_set_posts_the_set_action_with_kebab_keys_and_yes_no():
     seen = {}
 
     def handler(request):
-        assert request.method == 'PATCH'
-        seen['path'] = request.url.path
-        seen['body'] = json.loads(request.content)
+        if request.method == 'POST':
+            seen['method'] = request.method
+            seen['path'] = request.url.path
+            seen['body'] = json.loads(request.content)
+            return httpx.Response(200, json=[])
+        assert request.method == 'GET'
+        assert request.url.path == '/rest/system/package/update'
         return httpx.Response(200, json={
             **UPDATE_PAYLOAD,
             'channel': 'long-term',
@@ -59,17 +63,20 @@ def test_package_update_set_sends_patch_with_kebab_keys_and_yes_no():
 
     update = asyncio.run(scenario())
     assert seen == {
-        'path': '/rest/system/package/update',
+        'method': 'POST',
+        'path': '/rest/system/package/update/set',
         'body': {'channel': 'long-term', 'check-certificate': 'yes'},
     }
     assert update.channel == 'long-term'
 
 
-def test_package_update_set_refetches_when_patch_returns_empty_object():
+def test_package_update_set_returns_the_refetched_state():
     def handler(request):
-        if request.method == 'PATCH':
-            return httpx.Response(200, json={})
+        if request.method == 'POST':
+            assert request.url.path == '/rest/system/package/update/set'
+            return httpx.Response(200, json=[])
         if request.method == 'GET':
+            assert request.url.path == '/rest/system/package/update'
             return httpx.Response(200, json={**UPDATE_PAYLOAD, 'channel': 'testing'})
         raise AssertionError(f'unexpected {request.method} {request.url}')
 
