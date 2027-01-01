@@ -15,6 +15,26 @@ async with AsyncMikrotikRESTAPI(host="192.0.2.1", username="api", password="***"
     await api.ip.cloud.force_update()
 ```
 
+### Active PPP sessions
+
+```python
+from mikroapi import AsyncMikrotikRESTAPI
+
+async with AsyncMikrotikRESTAPI(host="192.0.2.1", username="api", password="***") as api:
+    sessions = await api.ppp.active.all()
+    for s in sessions:
+        print(s.name, s.service, s.address, s.caller_id, s.uptime)
+
+    mine = await api.ppp.active.filter(name="maksim")
+```
+
+- `filter(**kwargs)` passes its arguments straight to RouterOS as query
+  parameters: `filter(name="maksim")` → `GET /rest/ppp/active?name=maksim`.
+  For a hyphenated RouterOS key use `**{'caller-id': 'AA:BB:CC:DD:EE:FF'}`.
+- `caller_id` is the RouterOS `caller-id` field (the peer's MAC or address);
+  `address` is the IP assigned to the session.
+- `uptime` is RouterOS's own duration string (`2h15m30s`), not a timedelta.
+
 ### RouterOS and RouterBOOT upgrade
 
 ```python
