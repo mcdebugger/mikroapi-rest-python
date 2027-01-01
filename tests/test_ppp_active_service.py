@@ -4,7 +4,8 @@ import httpx
 
 from mikroapi import AsyncMikrotikRESTAPI
 from mikroapi.models.ppp import PPPActiveSession
-from mikroapi.services.ppp import PPPService
+from mikroapi.services import PPPService
+from mikroapi.services.base import CollectionService
 
 ACTIVE_PAYLOAD = [
     {
@@ -59,6 +60,7 @@ def test_ppp_active_filter_sends_query_params():
     seen = {}
 
     def handler(request):
+        seen['method'] = request.method
         seen['path'] = request.url.path
         seen['query'] = dict(request.url.params)
         return httpx.Response(200, json=[ACTIVE_PAYLOAD[0]])
@@ -69,7 +71,7 @@ def test_ppp_active_filter_sends_query_params():
 
     sessions = asyncio.run(scenario())
 
-    assert seen == {'path': '/rest/ppp/active', 'query': {'name': 'maksim'}}
+    assert seen == {'method': 'GET', 'path': '/rest/ppp/active', 'query': {'name': 'maksim'}}
     assert len(sessions) == 1
     assert sessions[0].name == 'maksim'
 
@@ -79,6 +81,7 @@ def test_ppp_service_active_is_a_collection_service():
 
     collection = service.active
 
+    assert isinstance(collection, CollectionService)
     assert collection.endpoint == 'ppp/active'
     assert collection.model is PPPActiveSession
 
