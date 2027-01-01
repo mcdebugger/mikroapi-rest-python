@@ -19,6 +19,7 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
+    "ptpython>=3.0.32",
     "pytest>=9.2.0",
     "python-dotenv>=1.2.1",
 ]
