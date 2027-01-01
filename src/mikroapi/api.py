@@ -1,5 +1,5 @@
 from .client import AsyncMikrotikRESTAPIClient
-from .services import InterfaceService, IPService, SystemService
+from .services import InterfaceService, IPService, PPPService, SystemService
 
 class AsyncMikrotikRESTAPI():
     def __init__(self, **kwargs):
@@ -7,6 +7,7 @@ class AsyncMikrotikRESTAPI():
         self.interface = InterfaceService(self._client)
         self.ip = IPService(self._client)
         self.system = SystemService(self._client)
+        self.ppp = PPPService(self._client)
     
     async def __aenter__(self):
         await self._client.__aenter__()
