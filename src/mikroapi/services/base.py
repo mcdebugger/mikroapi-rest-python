@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import Any, TypeVar, Generic
 from ..client import AsyncMikrotikRESTAPIClient
 from ..models.base import MikrotikBaseModel
@@ -29,6 +30,21 @@ class CollectionService(BaseService, Generic[M]):
     async def get(self, id: str) -> M:
         data = await self.api.get_item(f'{self.endpoint}/{id}')
         return self.model(**data)
+
+    @staticmethod
+    def _resolve_id(item) -> str:
+        return item if isinstance(item, str) else item.id
+
+    async def remove(self, item) -> None:
+        await self.api.remove(self.endpoint, self._resolve_id(item))
+
+    async def remove_many(self, items: Iterable[str | M]) -> None:
+        """Delete several records in one request. All-or-nothing: if any id
+        is invalid the router rejects the whole request (MikrotikAPIError
+        400) and nothing is removed."""
+        await self.api.remove_many(
+            self.endpoint, [self._resolve_id(item) for item in items]
+        )
 
 class SingleItemService(BaseService, Generic[M]):
     def __init__(self, api: AsyncMikrotikRESTAPIClient, endpoint: str, model: type[M]):

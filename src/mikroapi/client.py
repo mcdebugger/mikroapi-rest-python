@@ -143,6 +143,23 @@ class AsyncMikrotikRESTAPIClient:
             **kwargs,
         )
         return self._handle_response(response)
+
+    async def remove(self, endpoint: str, id: str) -> None:
+        """Delete one record with HTTP DELETE (RouterOS `remove`)."""
+        response = await self.client.delete(f'{self.base_url}/{endpoint}/{id}')
+        return self._handle_response(response)
+
+    async def remove_many(self, endpoint: str, ids: list[str]) -> None:
+        """Delete several records in one request: POST `<endpoint>/remove`
+        with a comma-separated `.id` (the RouterOS multi-record form).
+
+        All-or-nothing: if any id is invalid the router rejects the whole
+        request with 400 (MikrotikAPIError, detail "invalid internal item
+        number") and none of the records are removed.
+        """
+        if not ids:
+            return None
+        await self.command(f'{endpoint}/remove', {'.id': ','.join(ids)})
     
     def _handle_response(self, response: httpx.Response) -> Any:
         if response.status_code >= 400:
