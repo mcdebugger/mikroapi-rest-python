@@ -30,6 +30,13 @@ class CollectionService(BaseService, Generic[M]):
         data = await self.api.get_item(f'{self.endpoint}/{id}')
         return self.model(**data)
 
+    @staticmethod
+    def _resolve_id(item) -> str:
+        return item if isinstance(item, str) else item.id
+
+    async def remove(self, item) -> None:
+        await self.api.remove(self.endpoint, self._resolve_id(item))
+
 class SingleItemService(BaseService, Generic[M]):
     def __init__(self, api: AsyncMikrotikRESTAPIClient, endpoint: str, model: type[M]):
         super().__init__(api)
