@@ -35,6 +35,26 @@ async with AsyncMikrotikRESTAPI(host="192.0.2.1", username="api", password="***"
   `address` is the IP assigned to the session.
 - `uptime` is RouterOS's own duration string (`2h15m30s`), not a timedelta.
 
+### Removing records
+
+```python
+from mikroapi import AsyncMikrotikRESTAPI
+
+async with AsyncMikrotikRESTAPI(host="192.0.2.1", username="api", password="***") as api:
+    addresses = api.ip.firewall.address_list
+
+    await addresses.remove("*18")                 # DELETE /rest/ip/firewall/address-list/*18
+    await addresses.remove_many(["*A", "*B"])     # one POST /rest/ip/firewall/address-list/remove
+```
+
+- `remove()` and `remove_many()` take a `.id` string or a model returned by
+  `all()` / `filter()`, so `await addresses.remove(entry)` works.
+- A missing or already-removed id makes `remove()` raise `MikrotikAPIError`
+  with `error == 404`.
+- `remove_many()` sends one request: `POST <menu>/remove` with
+  `{".id": "*A,*B"}` (RouterOS's comma-separated multi-record form).
+  `remove_many([])` sends nothing and returns `None`.
+
 ### RouterOS and RouterBOOT upgrade
 
 ```python
