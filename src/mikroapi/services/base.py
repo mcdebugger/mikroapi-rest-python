@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import Any, TypeVar, Generic
 from ..client import AsyncMikrotikRESTAPIClient
 from ..models.base import MikrotikBaseModel
@@ -36,6 +37,11 @@ class CollectionService(BaseService, Generic[M]):
 
     async def remove(self, item) -> None:
         await self.api.remove(self.endpoint, self._resolve_id(item))
+
+    async def remove_many(self, items: Iterable[str | M]) -> None:
+        await self.api.remove_many(
+            self.endpoint, [self._resolve_id(item) for item in items]
+        )
 
 class SingleItemService(BaseService, Generic[M]):
     def __init__(self, api: AsyncMikrotikRESTAPIClient, endpoint: str, model: type[M]):

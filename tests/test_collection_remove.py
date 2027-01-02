@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 import httpx
 
@@ -47,3 +48,49 @@ def test_collection_remove_accepts_model_instance():
 
     assert asyncio.run(scenario()) is None
     assert seen == {'method': 'DELETE', 'path': '/rest/ip/firewall/address-list/*1A'}
+
+
+def test_collection_remove_many_posts_all_ids():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen['method'] = request.method
+        seen['path'] = request.url.path
+        seen['body'] = json.loads(request.content)
+        return httpx.Response(200, json=[])
+
+    async def scenario():
+        async with _api(handler) as api:
+            return await api.ip.firewall.address_list.remove_many(['*A', '*B'])
+
+    assert asyncio.run(scenario()) is None
+    assert seen == {
+        'method': 'POST',
+        'path': '/rest/ip/firewall/address-list/remove',
+        'body': {'.id': '*A,*B'},
+    }
+
+
+def test_collection_remove_many_accepts_model_instances():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen['body'] = json.loads(request.content)
+        return httpx.Response(200, json=[])
+
+    async def scenario():
+        entries = [
+            IPFirewallAddressListEntry(
+                id='*1A', address='10.0.0.5', list='blocked',
+                disabled=False, dynamic=False, creation_time='1d',
+            ),
+            IPFirewallAddressListEntry(
+                id='*1B', address='10.0.0.6', list='blocked',
+                disabled=False, dynamic=False, creation_time='1d',
+            ),
+        ]
+        async with _api(handler) as api:
+            return await api.ip.firewall.address_list.remove_many(entries)
+
+    assert asyncio.run(scenario()) is None
+    assert seen == {'body': {'.id': '*1A,*1B'}}
