@@ -113,3 +113,41 @@ def test_client_command_passes_per_call_timeout():
 
     asyncio.run(scenario())
     assert seen['timeout']['read'] == 65.0
+
+
+def test_client_remove_sends_delete_and_returns_none():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen['method'] = request.method
+        seen['path'] = request.url.path
+        return httpx.Response(204)
+
+    async def scenario():
+        client = AsyncMikrotikRESTAPIClient(
+            host='192.0.2.1', username='u', password='***',
+            transport=httpx.MockTransport(handler),
+        )
+        async with client:
+            return await client.remove('ip/firewall/address-list', '*18')
+
+    assert asyncio.run(scenario()) is None
+    assert seen == {'method': 'DELETE', 'path': '/rest/ip/firewall/address-list/*18'}
+
+
+def test_client_remove_raises_on_404():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, json={'error': 404, 'message': 'Not Found',
+                                         'detail': 'no such item'})
+
+    async def scenario():
+        client = AsyncMikrotikRESTAPIClient(
+            host='192.0.2.1', username='u', password='***',
+            transport=httpx.MockTransport(handler),
+        )
+        async with client:
+            await client.remove('ip/firewall/address-list', '*99')
+
+    with pytest.raises(MikrotikAPIError) as exc_info:
+        asyncio.run(scenario())
+    assert exc_info.value.error == 404

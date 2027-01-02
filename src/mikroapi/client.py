@@ -143,6 +143,11 @@ class AsyncMikrotikRESTAPIClient:
             **kwargs,
         )
         return self._handle_response(response)
+
+    async def remove(self, endpoint: str, id: str) -> None:
+        """Delete one record with HTTP DELETE (RouterOS `remove`)."""
+        response = await self.client.delete(f'{self.base_url}/{endpoint}/{id}')
+        return self._handle_response(response)
     
     def _handle_response(self, response: httpx.Response) -> Any:
         if response.status_code >= 400:
