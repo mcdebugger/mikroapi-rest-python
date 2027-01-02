@@ -151,3 +151,43 @@ def test_client_remove_raises_on_404():
     with pytest.raises(MikrotikAPIError) as exc_info:
         asyncio.run(scenario())
     assert exc_info.value.error == 404
+
+
+def test_client_remove_many_posts_comma_joined_ids():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen['method'] = request.method
+        seen['path'] = request.url.path
+        seen['body'] = json.loads(request.content)
+        return httpx.Response(200, json=[])
+
+    async def scenario():
+        client = AsyncMikrotikRESTAPIClient(
+            host='192.0.2.1', username='u', password='***',
+            transport=httpx.MockTransport(handler),
+        )
+        async with client:
+            return await client.remove_many('ip/firewall/address-list', ['*A', '*B', '*C'])
+
+    assert asyncio.run(scenario()) is None
+    assert seen == {
+        'method': 'POST',
+        'path': '/rest/ip/firewall/address-list/remove',
+        'body': {'.id': '*A,*B,*C'},
+    }
+
+
+def test_client_remove_many_empty_list_sends_no_request():
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError(f'unexpected {request.method} {request.url}')
+
+    async def scenario():
+        client = AsyncMikrotikRESTAPIClient(
+            host='192.0.2.1', username='u', password='***',
+            transport=httpx.MockTransport(handler),
+        )
+        async with client:
+            return await client.remove_many('ip/firewall/address-list', [])
+
+    assert asyncio.run(scenario()) is None
