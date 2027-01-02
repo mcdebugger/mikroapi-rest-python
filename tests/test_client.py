@@ -191,3 +191,25 @@ def test_client_remove_many_empty_list_sends_no_request():
             return await client.remove_many('ip/firewall/address-list', [])
 
     assert asyncio.run(scenario()) is None
+
+
+def test_client_remove_many_raises_on_invalid_id():
+    # Observed on RouterOS CHR: remove_many with one bad id in the list ->
+    # 400 "invalid internal item number", and NONE of the listed records
+    # are removed (the bulk request is all-or-nothing).
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={'error': 400, 'message': 'Bad Request',
+                                         'detail': 'invalid internal item number'})
+
+    async def scenario():
+        client = AsyncMikrotikRESTAPIClient(
+            host='192.0.2.1', username='u', password='***',
+            transport=httpx.MockTransport(handler),
+        )
+        async with client:
+            await client.remove_many('ip/firewall/address-list', ['*A', '*nope'])
+
+    with pytest.raises(MikrotikAPIError) as exc_info:
+        asyncio.run(scenario())
+    assert exc_info.value.error == 400
+    assert exc_info.value.detail == 'invalid internal item number'

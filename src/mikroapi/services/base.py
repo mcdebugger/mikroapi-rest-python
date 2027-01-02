@@ -39,6 +39,9 @@ class CollectionService(BaseService, Generic[M]):
         await self.api.remove(self.endpoint, self._resolve_id(item))
 
     async def remove_many(self, items: Iterable[str | M]) -> None:
+        """Delete several records in one request. All-or-nothing: if any id
+        is invalid the router rejects the whole request (MikrotikAPIError
+        400) and nothing is removed."""
         await self.api.remove_many(
             self.endpoint, [self._resolve_id(item) for item in items]
         )

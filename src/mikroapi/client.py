@@ -151,7 +151,12 @@ class AsyncMikrotikRESTAPIClient:
 
     async def remove_many(self, endpoint: str, ids: list[str]) -> None:
         """Delete several records in one request: POST `<endpoint>/remove`
-        with a comma-separated `.id` (the RouterOS multi-record form)."""
+        with a comma-separated `.id` (the RouterOS multi-record form).
+
+        All-or-nothing: if any id is invalid the router rejects the whole
+        request with 400 (MikrotikAPIError, detail "invalid internal item
+        number") and none of the records are removed.
+        """
         if not ids:
             return None
         await self.command(f'{endpoint}/remove', {'.id': ','.join(ids)})

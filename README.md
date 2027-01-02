@@ -54,6 +54,10 @@ async with AsyncMikrotikRESTAPI(host="192.0.2.1", username="api", password="***"
 - `remove_many()` sends one request: `POST <menu>/remove` with
   `{".id": "*A,*B"}` (RouterOS's comma-separated multi-record form).
   `remove_many([])` sends nothing and returns `None`.
+- `remove_many()` is all-or-nothing: if any id in the list is invalid the
+  router answers `400 invalid internal item number`, `MikrotikAPIError` is
+  raised and **none** of the listed records are removed. Fix the list (e.g.
+  re-read it with `all()`) and call again — the failing call changed nothing.
 
 ### RouterOS and RouterBOOT upgrade
 
